@@ -8,3 +8,5 @@
 ^\.Rproj\.user$
 ^cran-comments\.md$
 ^CRAN-SUBMISSION$
+^v[0-9].*$
+^old-and-test-websites$
