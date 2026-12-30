@@ -16,7 +16,9 @@ Invisibly, a named list with the collected information.
 \description{
 Prints a situation report on everything \code{jekylldown} needs: Ruby, gem,
 bundler and jekyll executables (looking first in the package's isolated
-\code{GEM_HOME}, then on the \code{PATH}), plus the current site, if any.
+\code{GEM_HOME}, then on the \code{PATH}), plus the current site, if any. For a
+site, it also points out GitHub Actions workflows pinned to a Ruby patch
+release that newer runner images may not provide.
 }
 \examples{
 jekylldown::check()

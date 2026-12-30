@@ -2,7 +2,9 @@
 #'
 #' Prints a situation report on everything `jekylldown` needs: Ruby, gem,
 #' bundler and jekyll executables (looking first in the package's isolated
-#' `GEM_HOME`, then on the `PATH`), plus the current site, if any.
+#' `GEM_HOME`, then on the `PATH`), plus the current site, if any. For a
+#' site, it also points out GitHub Actions workflows pinned to a Ruby patch
+#' release that newer runner images may not provide.
 #'
 #' @param dir Directory in (or under) a Jekyll site. Defaults to the working
 #'   directory; not finding a site is reported, not an error.
@@ -92,6 +94,15 @@ check <- function(dir = ".") {
     cli::cli_alert_success("Site root: {.path {root}}")
     cli::cli_alert_info("{n_src} source post{?s} (Rmd/qmd) in {.file _source/},
                          {n_posts} Markdown post{?s} in {.file _posts/}.")
+    pinned <- pinned_ruby_workflows(root)
+    info$pinned_workflows <- pinned
+    if (length(pinned)) {
+      cli::cli_alert_warning(
+        "{.file {file.path('.github/workflows', pinned)}}: {.code ruby-version}
+         is pinned to a patch release, which newer GitHub runners may not
+         have. If the deploy fails at {.emph Setup Ruby}, keep only the
+         series, e.g. {.code \"3.3\"} instead of {.code \"3.3.5\"}.")
+    }
   }
 
   invisible(info)
