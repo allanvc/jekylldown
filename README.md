@@ -24,18 +24,18 @@ The main benefits:
     are also supported, and any other gem-based theme works with the
     same pipeline.
   - **You publish sources, not build artifacts.** GitHub Pages runs
-    Jekyll natively and the bundled deploy workflows build the site in
-    101. The repository holds sources only: there is no `public/` or
-         `_site/` folder to commit and no rendered HTML to keep in sync.
-         Publishing is a `git push`.
+    Jekyll natively, and the bundled deploy workflows build the site on
+    GitHub Actions. The repository holds sources only: there is no
+    `public/` or `_site/` folder to commit and no rendered HTML to keep
+    in sync. Publishing is a `git push`.
   - **Nothing between R and Jekyll to break.** Posts are knitted to
     plain Markdown, which Jekyll consumes directly; front matter,
     figures and tables are handled. Jekyll runs strictly through its
     command line, so there is no R-Ruby bridge and no version coupling.
   - **A complete toolchain from R, on every platform.** `install_ruby()`
     and `install_git()` set up an isolated toolchain, with no admin
-    rights and nothing installed system-wide. The entire workflow runs
-    on Linux and Windows CI on every push.
+    rights and nothing installed system-wide. Every push is checked on
+    Linux and Windows, and the entire workflow runs on Windows.
   - **Migration from blogdown in one function call.** `migrate_hugo()`
     converts posts, page bundles, shortcodes, menu pages, site identity,
     social profiles and publications, and reports what needs manual
@@ -50,7 +50,13 @@ The main benefits:
 
 ## Installation
 
-jekylldown is not on CRAN yet. Install the development version with:
+Install the released version from CRAN:
+
+``` r
+install.packages("jekylldown")
+```
+
+or the development version from GitHub:
 
 ``` r
 # install.packages("remotes")
@@ -89,9 +95,10 @@ It downloads the portable [RubyInstaller](https://rubyinstaller.org)
 archive into jekylldown's isolated toolchain directory, adds the MSYS2
 build tools (Jekyll's own dependencies need a compiler on Windows -- a
 large but one-time download) and installs the jekyll and bundler gems
-there; deleting that one directory uninstalls everything. On networks
-where the GitHub API is blocked, a known-good pinned release is fetched
-directly from `github.com`; fully offline, download the `.7z` from
+there; deleting that one directory uninstalls everything. It installs
+Ruby 4.0, because Jekyll does not install on Ruby 4.1 yet
+([jekyll\#10109](https://github.com/jekyll/jekyll/issues/10109)).
+Offline, download the `.7z` of a version before 4.1 from
 [rubyinstaller.org](https://rubyinstaller.org/downloads/) and pass it as
 `file =`. git is not required either: the GitHub-hosted theme templates
 (al-folio, Chirpy) fall back to a plain archive download when git is
@@ -129,7 +136,7 @@ mkdir -p "$DATA"
 curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest \
   | tar -xj -C "$DATA" bin/micromamba
 "$DATA/bin/micromamba" create -y -p "$DATA/ruby" \
-  -c conda-forge ruby c-compiler cxx-compiler make
+  -c conda-forge "ruby<4.1" c-compiler cxx-compiler make
 PATH="$DATA/ruby/bin:$PATH" gem install --no-document jekyll bundler minima
 ```
 
@@ -144,8 +151,8 @@ Tools for gems with native extensions):
 
 ``` sh
 xcode-select --install   # if not already installed
-brew install ruby
-echo 'export PATH="$(brew --prefix ruby)/bin:$PATH"' >> ~/.zshrc && exec zsh
+brew install ruby@4.0
+echo 'export PATH="$(brew --prefix ruby@4.0)/bin:$PATH"' >> ~/.zshrc && exec zsh
 gem install --user-install jekyll bundler minima
 ```
 
@@ -154,9 +161,9 @@ gem install --user-install jekyll bundler minima
 Prefer a regular, system-wide Ruby to `install_ruby()`'s private copy?
 Install [RubyInstaller **with
 Devkit**](https://rubyinstaller.org/downloads/) (the Devkit brings the
-MSYS2 toolchain that compiles native gems), tick *"Add Ruby executables
-to your PATH"* during setup and run the final `ridk install` step it
-offers. Then, in a new terminal:
+MSYS2 toolchain that compiles native gems) in a version before 4.1, tick
+*"Add Ruby executables to your PATH"* during setup and run the final
+`ridk install` step it offers. Then, in a new terminal:
 
 ``` sh
 gem install jekyll bundler minima

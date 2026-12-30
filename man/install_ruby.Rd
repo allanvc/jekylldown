@@ -9,17 +9,15 @@ install_ruby(file = NULL, devkit = TRUE, version = NULL, force = FALSE)
 \arguments{
 \item{file}{Optional path to an already-downloaded
 \verb{rubyinstaller-<version>-x64.7z}, for offline installs. Default
-\code{NULL} downloads the latest release from GitHub. (The release
-lookup uses the GitHub API; on networks where \code{api.github.com} is
-unreachable, a known-good pinned release is downloaded directly
-from \code{github.com} instead.)}
+\code{NULL} downloads the release given by \code{version} from GitHub.}
 
 \item{devkit}{Set up the MSYS2 toolchain (via \verb{ridk install}), which
 gems with C extensions -- including Jekyll's own dependency
 \samp{eventmachine} -- need at install time? Default \code{TRUE}.}
 
-\item{version}{Optional RubyInstaller release to install instead of
-the latest, as tagged upstream (e.g. \code{"3.3.7-1"}).}
+\item{version}{Optional RubyInstaller release to install, as tagged
+upstream (e.g. \code{"3.4.13-1"}). Default \code{NULL} installs 4.0.10-1. Ruby
+4.1 does not work yet: \samp{eventmachine} does not compile there.}
 
 \item{force}{Re-download Ruby even when the toolchain directory
 already holds a working one? Default \code{FALSE}: re-running the

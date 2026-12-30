@@ -33,7 +33,7 @@ jekylldown-run Ruby command finds it automatically. Nothing is
 installed system-wide; delete the data directory to uninstall.
 }
 \details{
-Like \code{\link[=install_ruby]{install_ruby()}}, the release lookup uses the GitHub API and
+The release lookup uses the GitHub API and
 falls back to the \code{releases/latest} page on \code{github.com} (then to a
 pinned known-good release) on networks where \code{api.github.com} is
 unreachable. x86-64 only.

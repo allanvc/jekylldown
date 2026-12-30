@@ -1,4 +1,4 @@
-# jekylldown (development version)
+# jekylldown 0.3.5
 
 * `new_site()` and `migrate_hugo()` no longer leave a deploy workflow
   pinned to a Ruby patch release. al-folio's `deploy.yml` asks for Ruby
@@ -8,6 +8,11 @@
 * `check()` points out existing sites with that problem. To fix one by
   hand, change `ruby-version: "3.3.5"` to `ruby-version: "3.3"` in
   `.github/workflows/deploy.yml`.
+* `install_ruby()` installs RubyInstaller 4.0.10-1 by default instead of
+  the latest release. The latest is now Ruby 4.1, where Jekyll does not
+  install because its dependency eventmachine does not compile
+  (jekyll/jekyll#10109). If `install_ruby()` already downloaded Ruby 4.1,
+  run `install_ruby(force = TRUE)` to replace it.
 
 # jekylldown 0.3.4
 

@@ -636,6 +636,17 @@ test_that("Ruby patch pins in workflows are relaxed to the series", {
   expect_length(pinned_ruby_workflows(dir), 0)
 })
 
+test_that("unreadable workflow files are skipped", {
+  dir <- withr::local_tempdir()
+  wf <- file.path(dir, ".github", "workflows")
+  fs::dir_create(file.path(wf, "folder.yml"))
+  latin1 <- c(charToRaw('ruby-version: "3.3.5" # '), as.raw(0xe9), as.raw(0x0a))
+  writeBin(latin1, file.path(wf, "latin1.yml"))
+  expect_no_error(relax_ruby_pins(dir))
+  expect_length(pinned_ruby_workflows(dir), 0)
+  expect_equal(readBin(file.path(wf, "latin1.yml"), "raw", 100), latin1)
+})
+
 test_that("check() reports a pinned Ruby only on a moving runner image", {
   site <- withr::local_tempdir()
   xfun::write_utf8("title: x", file.path(site, "_config.yml"))

@@ -357,6 +357,14 @@ workflow_files <- function(dir) {
              full.names = TRUE)
 }
 
+# A file that cannot be read, or is not UTF-8, counts as empty: neither
+# check() nor new_site() should stop because of it.
+read_workflow <- function(path) {
+  lines <- tryCatch(suppressWarnings(readLines(path, encoding = "UTF-8")),
+                    error = function(e) character())
+  if (all(validUTF8(lines))) lines else character()
+}
+
 # setup-ruby only builds the latest patch release of each Ruby series for
 # newer runner images, so a workflow pinned to an older patch release
 # stops deploying once `ubuntu-latest` moves on (al-folio's "3.3.5" on
@@ -364,19 +372,19 @@ workflow_files <- function(dir) {
 # quoted, or YAML would read 3.10 as the number 3.1.
 relax_ruby_pins <- function(dir) {
   for (path in workflow_files(dir)) {
-    lines <- xfun::read_utf8(path)
+    lines <- read_workflow(path)
     relaxed <- sub(ruby_pin_regex, '\\1"\\3"\\4', lines, perl = TRUE)
     if (!identical(relaxed, lines)) xfun::write_utf8(relaxed, path)
   }
   invisible(dir)
 }
 
-# Workflows that combine such a pin with a moving runner image; on a fixed
-# image (`ubuntu-24.04`) the pinned release stays available.
+# Workflows that combine such a pin with a moving runner image; on an older
+# fixed image (`ubuntu-24.04`) the pinned release stays available.
 pinned_ruby_workflows <- function(dir) {
   files <- workflow_files(dir)
   hit <- vapply(files, function(path) {
-    lines <- xfun::read_utf8(path)
+    lines <- read_workflow(path)
     any(grepl(ruby_pin_regex, lines, perl = TRUE)) &&
       any(grepl("^\\s*runs-on:.*-latest", lines))
   }, logical(1))

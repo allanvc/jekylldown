@@ -1,26 +1,12 @@
 test_that("RubyInstaller URLs are resolved correctly", {
   base <- "https://github.com/oneclick/rubyinstaller2/releases/download"
-  json <- sprintf(
-    '"browser_download_url": "%s/RubyInstaller-3.3.7-1/%s",',
-    base,
-    c("rubyinstaller-devkit-3.3.7-1-x64.exe",
-      "rubyinstaller-3.3.7-1-x64.7z",
-      "rubyinstaller-3.3.7-1-x64.exe"))
-  json <- paste(json, collapse = "\n")
-
-  # the plain .7z, never the .exe installers
-  expect_match(ri_pick_asset(json), "/rubyinstaller-3\\.3\\.7-1-x64\\.7z$")
-  expect_error(ri_pick_asset('{"assets": []}'), "rubyinstaller.org")
-
-  # the pinned fallback for when api.github.com is unreachable
   expect_equal(
     ri_pinned_url("3.3.7-1"),
     paste0(base, "/RubyInstaller-3.3.7-1/rubyinstaller-3.3.7-1-x64.7z"))
 
-  # the version parsed out of the releases/latest page on github.com
-  html <- '<a href="/oneclick/rubyinstaller2/releases/tag/RubyInstaller-4.0.6-1">'
-  expect_equal(ri_tag_version(html), "4.0.6-1")
-  expect_length(ri_tag_version("<html>nothing here</html>"), 0)
+  # the default is a full release tag, on a series Jekyll installs on
+  expect_match(ri_default_version, "^\\d+[.]\\d+[.]\\d+-\\d+$")
+  expect_true(package_version(sub("-.*", "", ri_default_version)) < "4.1")
 })
 
 test_that("shell_cmd routes .bat/.cmd through cmd.exe on Windows", {

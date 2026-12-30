@@ -24,15 +24,13 @@
 #'
 #' @param file Optional path to an already-downloaded
 #'   `rubyinstaller-<version>-x64.7z`, for offline installs. Default
-#'   `NULL` downloads the latest release from GitHub. (The release
-#'   lookup uses the GitHub API; on networks where `api.github.com` is
-#'   unreachable, a known-good pinned release is downloaded directly
-#'   from `github.com` instead.)
+#'   `NULL` downloads the release given by `version` from GitHub.
 #' @param devkit Set up the MSYS2 toolchain (via `ridk install`), which
 #'   gems with C extensions -- including Jekyll's own dependency
 #'   \samp{eventmachine} -- need at install time? Default `TRUE`.
-#' @param version Optional RubyInstaller release to install instead of
-#'   the latest, as tagged upstream (e.g. `"3.3.7-1"`).
+#' @param version Optional RubyInstaller release to install, as tagged
+#'   upstream (e.g. `"3.4.13-1"`). Default `NULL` installs 4.0.10-1. Ruby
+#'   4.1 does not work yet: \samp{eventmachine} does not compile there.
 #' @param force Re-download Ruby even when the toolchain directory
 #'   already holds a working one? Default `FALSE`: re-running the
 #'   function reuses the provisioned Ruby and only completes what is
@@ -67,11 +65,7 @@ install_ruby <- function(file = NULL, devkit = TRUE, version = NULL,
        completing the toolchain (re-download with {.code force = TRUE}).")
   } else {
     if (is.null(file)) {
-      url <- if (!is.null(version)) {
-        ri_pinned_url(version)
-      } else {
-        ri_latest_url()
-      }
+      url <- ri_pinned_url(if (is.null(version)) ri_default_version else version)
       file <- tempfile(fileext = ".7z")
       on.exit(unlink(file), add = TRUE)
       cli::cli_alert_info("Downloading {.url {url}} ...")
@@ -135,6 +129,9 @@ install_ruby <- function(file = NULL, devkit = TRUE, version = NULL,
     cli::cli_abort(c(
       "{.code gem install jekyll bundler minima} failed (exit status
        {res$status}).",
+      if (reuse) c("i" = "This reused the Ruby already in {.path {dest}}.
+                          To replace it, run
+                          {.code install_ruby(force = TRUE)}."),
       if (!devkit) c("i" = "If the error mentions development tools or a
                             compiler, re-run with
                             {.code install_ruby(devkit = TRUE)}.")))
@@ -148,64 +145,17 @@ install_ruby <- function(file = NULL, devkit = TRUE, version = NULL,
   invisible(find_cmd("jekyll"))
 }
 
-# A recent RubyInstaller release known to work with jekylldown's themes,
-# used when the GitHub API is unreachable (some networks resolve
-# github.com, where the archives live, but block api.github.com).
-ri_fallback_version <- "3.3.7-1"
+# The RubyInstaller release that install_ruby() downloads. Pinned rather
+# than "latest": a new Ruby series can break Jekyll's dependencies, as
+# Ruby 4.1 did (eventmachine 1.2.7 does not compile there,
+# jekyll/jekyll#10109). Move it only after the Windows job of the
+# R-CMD-check workflow passes with the new release.
+ri_default_version <- "4.0.10-1"
 
 ri_pinned_url <- function(version) {
   sprintf(paste0("https://github.com/oneclick/rubyinstaller2/releases",
                  "/download/RubyInstaller-%s/rubyinstaller-%s-x64.7z"),
           version, version)
-}
-
-# The newest release's archive URL. Tried in order: the GitHub API;
-# the releases/latest page on github.com itself (some networks resolve
-# github.com, where the archives also live, but not api.github.com);
-# the pinned known-good release.
-ri_latest_url <- function() {
-  fetch <- function(url) tryCatch(
-    suppressWarnings(paste(readLines(url, warn = FALSE), collapse = "\n")),
-    error = function(e) NULL)
-
-  api <- fetch(
-    "https://api.github.com/repos/oneclick/rubyinstaller2/releases/latest")
-  if (!is.null(api)) return(ri_pick_asset(api))
-
-  html <- fetch(
-    "https://github.com/oneclick/rubyinstaller2/releases/latest")
-  version <- if (!is.null(html)) ri_tag_version(html)
-  if (length(version)) return(ri_pinned_url(version))
-
-  cli::cli_warn(
-    "Could not reach GitHub to find the latest RubyInstaller release;
-     using the known-good RubyInstaller {ri_fallback_version} instead
-     (pass {.arg version} to choose another one).")
-  ri_pinned_url(ri_fallback_version)
-}
-
-# "RubyInstaller-4.0.6-1" somewhere in the releases/latest page ->
-# "4.0.6-1"; character(0) when no tag is found.
-ri_tag_version <- function(html) {
-  tag <- regmatches(html, regexpr("RubyInstaller-[0-9][0-9.]*-[0-9]+", html))
-  sub("^RubyInstaller-", "", tag)
-}
-
-# Pick the portable .7z asset out of a rubyinstaller2 release JSON.
-# Only the plain archive exists as .7z upstream (the devkit variant
-# ships as an .exe installer only) -- the MSYS2 toolchain is added
-# afterwards with `ridk install`, see install_ruby(devkit = TRUE).
-ri_pick_asset <- function(release_json) {
-  pat <- "https://[^\"]*/rubyinstaller-[0-9][^\"]*-x64[.]7z"
-  url <- regmatches(release_json, regexpr(pat, release_json))
-  if (!length(url)) {
-    cli::cli_abort(
-      "No matching {.file .7z} archive in the latest RubyInstaller
-       release. Download one from
-       {.url https://rubyinstaller.org/downloads/} and pass it as
-       {.arg file}.")
-  }
-  url
 }
 
 #' Install a portable git into jekylldown's isolated toolchain (Windows)
@@ -220,7 +170,7 @@ ri_pick_asset <- function(release_json) {
 #' jekylldown-run Ruby command finds it automatically. Nothing is
 #' installed system-wide; delete the data directory to uninstall.
 #'
-#' Like [install_ruby()], the release lookup uses the GitHub API and
+#' The release lookup uses the GitHub API and
 #' falls back to the `releases/latest` page on `github.com` (then to a
 #' pinned known-good release) on networks where `api.github.com` is
 #' unreachable. x86-64 only.
@@ -316,7 +266,7 @@ mg_pinned_url <- function(version) {
 }
 
 # The newest MinGit URL: GitHub API, then the releases/latest page on
-# github.com, then the pinned fallback -- same ladder as install_ruby().
+# github.com, then the pinned fallback.
 mg_latest_url <- function() {
   fetch <- function(url) tryCatch(
     suppressWarnings(paste(readLines(url, warn = FALSE), collapse = "\n")),
