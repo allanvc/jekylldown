@@ -603,3 +603,54 @@ test_that("drop_gem_from_lock removes every section of the gem", {
   expect_true("  kramdown" %in% lock)
   expect_true("  jekyll (4.4.1) sha256=aaa" %in% lock)
 })
+
+test_that("Ruby patch pins in workflows are relaxed to the series", {
+  dir <- withr::local_tempdir()
+  wf <- file.path(dir, ".github", "workflows")
+  expect_no_error(relax_ruby_pins(dir))
+  expect_length(pinned_ruby_workflows(dir), 0)
+
+  fs::dir_create(wf)
+  deploy <- c("    runs-on: ubuntu-latest",
+              "        with:",
+              '          ruby-version: "3.3.5"',
+              "          bundler-cache: true",
+              '          node-version: "20.1.2"')
+  xfun::write_utf8(deploy, file.path(wf, "deploy.yml"))
+  xfun::write_utf8(c("    runs-on: ubuntu-latest",
+                     "          ruby-version: 3.10.2 # why"),
+                   file.path(wf, "other.yaml"))
+  kept <- c("    runs-on: ubuntu-latest",
+            '          ruby-version: "3.3"',
+            "          ruby-version: .ruby-version",
+            "          ruby-version: ${{ matrix.ruby }}")
+  xfun::write_utf8(kept, file.path(wf, "series.yml"))
+  expect_setequal(pinned_ruby_workflows(dir), c("deploy.yml", "other.yaml"))
+
+  relax_ruby_pins(dir)
+  expect_equal(xfun::read_utf8(file.path(wf, "deploy.yml")),
+               replace(deploy, 3, '          ruby-version: "3.3"'))
+  expect_equal(xfun::read_utf8(file.path(wf, "other.yaml"))[2],
+               '          ruby-version: "3.10" # why')
+  expect_equal(xfun::read_utf8(file.path(wf, "series.yml")), kept)
+  expect_length(pinned_ruby_workflows(dir), 0)
+})
+
+test_that("check() reports a pinned Ruby only on a moving runner image", {
+  site <- withr::local_tempdir()
+  xfun::write_utf8("title: x", file.path(site, "_config.yml"))
+  wf <- file.path(site, ".github", "workflows")
+  fs::dir_create(wf)
+  pin <- '          ruby-version: "3.3.5"'
+
+  xfun::write_utf8(c("    runs-on: ubuntu-latest", pin),
+                   file.path(wf, "deploy.yml"))
+  suppressMessages(info <- check(site))
+  expect_equal(info$pinned_workflows, "deploy.yml")
+  expect_message(check(site), "pinned")
+
+  xfun::write_utf8(c("    runs-on: ubuntu-24.04", pin),
+                   file.path(wf, "deploy.yml"))
+  suppressMessages(info <- check(site))
+  expect_length(info$pinned_workflows, 0)
+})

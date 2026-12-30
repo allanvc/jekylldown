@@ -131,6 +131,7 @@ scaffold_al_folio <- function(dir) {
   clone_template("https://github.com/alshedivat/al-folio.git", dir,
                  "alshedivat/al-folio")
   drop_hidden_tooling(dir)
+  relax_ruby_pins(dir)
   # the template ships baseurl: /al-folio (its own project page); on a
   # fresh site that 404s every asset when served at the root, so the
   # first build looks completely unstyled
@@ -147,6 +148,7 @@ scaffold_chirpy <- function(dir, title) {
   clone_template("https://github.com/cotes2020/chirpy-starter.git", dir,
                  "cotes2020/chirpy-starter")
   prune_repo_tooling(dir, workflow = "pages-deploy.yml")
+  relax_ruby_pins(dir)
   config <- file.path(dir, "_config.yml")
   xfun::write_utf8(
     set_yaml_line(xfun::read_utf8(config), "title", title, append = TRUE),
@@ -345,6 +347,40 @@ drop_hidden_tooling <- function(dir) {
   dots <- dots[!basename(dots) %in% c(".github", ".gitignore", ".nojekyll")]
   unlink(dots, recursive = TRUE, force = TRUE)
   invisible(dir)
+}
+
+# A `ruby-version` pinned to a patch release, as in "3.3.5".
+ruby_pin_regex <- "^(\\s*(-\\s+)?ruby-version:\\s*)[\"']?(\\d+[.]\\d+)[.]\\d+[\"']?(\\s*(#.*)?)$"
+
+workflow_files <- function(dir) {
+  list.files(file.path(dir, ".github", "workflows"), "[.]ya?ml$",
+             full.names = TRUE)
+}
+
+# setup-ruby only builds the latest patch release of each Ruby series for
+# newer runner images, so a workflow pinned to an older patch release
+# stops deploying once `ubuntu-latest` moves on (al-folio's "3.3.5" on
+# ubuntu-26.04). Ask for the series instead: "3.3.5" becomes "3.3", always
+# quoted, or YAML would read 3.10 as the number 3.1.
+relax_ruby_pins <- function(dir) {
+  for (path in workflow_files(dir)) {
+    lines <- xfun::read_utf8(path)
+    relaxed <- sub(ruby_pin_regex, '\\1"\\3"\\4', lines, perl = TRUE)
+    if (!identical(relaxed, lines)) xfun::write_utf8(relaxed, path)
+  }
+  invisible(dir)
+}
+
+# Workflows that combine such a pin with a moving runner image; on a fixed
+# image (`ubuntu-24.04`) the pinned release stays available.
+pinned_ruby_workflows <- function(dir) {
+  files <- workflow_files(dir)
+  hit <- vapply(files, function(path) {
+    lines <- xfun::read_utf8(path)
+    any(grepl(ruby_pin_regex, lines, perl = TRUE)) &&
+      any(grepl("^\\s*runs-on:.*-latest", lines))
+  }, logical(1))
+  basename(files[hit])
 }
 
 prune_repo_tooling <- function(dir, workflow) {

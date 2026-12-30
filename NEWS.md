@@ -1,5 +1,14 @@
 # jekylldown (development version)
 
+* `new_site()` and `migrate_hugo()` no longer leave a deploy workflow
+  pinned to a Ruby patch release. al-folio's `deploy.yml` asks for Ruby
+  3.3.5, which does not exist for GitHub's `ubuntu-26.04` runners (now
+  `ubuntu-latest`), so the first deploy of a new site failed at "Setup
+  Ruby". The workflows now ask for the series (`"3.3"`).
+* `check()` points out existing sites with that problem. To fix one by
+  hand, change `ruby-version: "3.3.5"` to `ruby-version: "3.3"` in
+  `.github/workflows/deploy.yml`.
+
 # jekylldown 0.3.4
 
 * Every function that writes into a site now requires the site
